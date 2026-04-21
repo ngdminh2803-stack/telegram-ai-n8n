@@ -1,0 +1,251 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "duplicateItem": true,
+        "jsonOutput": "={{$json.requestedName}}-{{$now.toFormat('yyyyLLdd-HHmmss')}}.png",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b9645d41-7e29-488a-a63f-7254cb353b80",
+      "name": "Set File Name",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        320
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "updates": [
+          "*",
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "845522d5-7257-490f-8750-976bed59c204",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        320
+      ],
+      "webhookId": "7023248c-bdc3-47c1-823a-f222e35c7221",
+      "credentials": {
+        "telegramApi": {
+          "id": "Iz51lZg5BQEzDRb5",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $json.message ?? $json;\n\nconst photo = m.photo ?? [];\nif (!photo.length) {\n  throw new Error('Bạn phải gửi 1 ảnh kèm caption theo dạng: ten-file | yeu-cau');\n}\n\nconst rawCaption = (m.caption || '').trim();\nconst [namePart, ...promptParts] = rawCaption.split('|');\n\nconst requestedName = (namePart || 'anh-da-chinh-sua')\n  .trim()\n  .normalize('NFD')\n  .replace(/[\\u0300-\\u036f]/g, '')\n  .replace(/[^a-zA-Z0-9-_ ]/g, '')\n  .replace(/\\s+/g, '-')\n  .toLowerCase();\n\nconst prompt = (promptParts.join('|') || 'Làm đẹp ảnh, giữ chủ thể chính').trim();\n\nreturn [\n  {\n    json: {\n      chatId: m.chat.id,\n      fileId: photo[photo.length - 1].file_id,\n      prompt,\n      requestedName\n    }\n  }\n];"
+      },
+      "id": "62f9940e-a84c-445a-adcc-d608253c8ee7",
+      "name": "Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "=={{$json.fileId}}",
+        "additionalFields": {
+          "mimeType": "https://drive.google.com/drive/u/0/folders/149H6YSBpi3WTTvYsI3aKkFUKXWRAnCm_"
+        }
+      },
+      "id": "4502dc29-dad4-4f98-ad99-af8cace97a3c",
+      "name": "Telegram Get File",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        320
+      ],
+      "webhookId": "afebcb82-942d-46dc-ab74-0c189fc436a1",
+      "credentials": {
+        "telegramApi": {
+          "id": "Iz51lZg5BQEzDRb5",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "edit",
+        "prompt": "=={{$json.prompt}}",
+        "images": {
+          "values": [
+            {
+              "binaryPropertyName": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a8e11984-d614-4a74-b2d6-b6718e551aea",
+      "name": "OpenAI Edit Image",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        656,
+        320
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "Ak1J3BtrvCEqMPxv",
+          "name": "OpenAI account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "id": "4a60b98f-e340-4340-8f81-280beb27b782",
+      "name": "Google Drive Upload",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1088,
+        320
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "lLnqy5V3SGvGBAtA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "id": "40c6a5c5-0a4e-4eeb-87e2-aeee0a77e775",
+      "name": "Telegram Send Document",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        320
+      ],
+      "webhookId": "39239f1c-2843-4736-819b-245f109b1b59",
+      "credentials": {
+        "telegramApi": {
+          "id": "Iz51lZg5BQEzDRb5",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Telegram Get File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Get File": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Edit Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Edit Image": {
+      "main": [
+        [
+          {
+            "node": "Set File Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set File Name": {
+      "main": [
+        [
+          {
+            "node": "Google Drive Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Upload": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "487c4d7f-48de-426b-a627-0005d0e1a177",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1ee606e569c1952c0c99fd0f1ea9c3032807980df59f02027dd737c0333efc14"
+  },
+  "id": "wDydF2NZXWaOKJ5y",
+  "tags": []
+}
